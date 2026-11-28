@@ -44,6 +44,7 @@ class Settings:
     max_jump = 0.25         # a new skeleton farther than this (image widths) from the last one is ignored ...
     jump_grace_s = 0.7      # ... unless the person was lost for this long
     smooth_s = 0.5          # posture = most common label of the last 0.5 s
+    rotate_s = 10.0         # person lost for less than this: also look in the image turned 90 degrees
 
 
 def angle(a, b):
@@ -84,21 +85,47 @@ class Tracker:
         self.mp, self.s = mp, s
         self.det = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=str(detect.POSE_MODEL)), running_mode=vision.RunningMode.VIDEO, num_poses=2))
-        self.last_xy, self.last_t, self.last_ms = None, -1e9, -1
+        # IMAGE mode detector for the rotated retries (a lying person looks upright in a 90 degree turned image)
+        self.det_rot = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=str(detect.POSE_MODEL)), running_mode=vision.RunningMode.IMAGE, num_poses=1))
+        self.last_xy, self.last_t, self.last_ms, self.rotated = None, -1e9, -1, False
 
-    def __call__(self, bgr, t):
-        ms = max(int(t * 1000), self.last_ms + 1); self.last_ms = ms
-        r = self.det.detect_for_video(self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), ms)
+    def _pick(self, cands, t):
+        """cands: list of (img 33x3, world 33x3). Keep the visible body that continues the previous one."""
         best, best_key = None, None
-        for lm, wl in zip(r.pose_landmarks, r.pose_world_landmarks):
-            img = np.array([[p.x, p.y, p.visibility] for p in lm]); vis = img[CORE, 2].mean()
+        for img, world in cands:
+            vis = img[CORE, 2].mean()
             if vis < 0.5: continue
             xy = img[[23, 24], :2].mean(0)
             jump = 0 if self.last_xy is None else np.linalg.norm(xy - self.last_xy)
             if jump > self.s.max_jump and t - self.last_t < self.s.jump_grace_s: continue
             key = (round(jump, 2), -vis)
-            if best_key is None or key < best_key:
-                best, best_key = (img, np.array([[p.x, p.y, p.z] for p in wl])), key
+            if best_key is None or key < best_key: best, best_key = (img, world), key
+        return best
+
+    def _rotated(self, bgr):
+        """Try the image turned 90 degrees both ways; map the joints (image and 3D) back to the original image."""
+        out = []
+        for rot in (cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_90_COUNTERCLOCKWISE):
+            r = self.det_rot.detect(self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=cv2.cvtColor(cv2.rotate(bgr, rot), cv2.COLOR_BGR2RGB)))
+            for lm, wl in zip(r.pose_landmarks, r.pose_world_landmarks):
+                a = np.array([[p.x, p.y, p.visibility] for p in lm]); w = np.array([[p.x, p.y, p.z] for p in wl])
+                img, world = a.copy(), w.copy()
+                if rot == cv2.ROTATE_90_CLOCKWISE:     # original x = rotated y, original y = 1 - rotated x
+                    img[:, 0], img[:, 1] = a[:, 1], 1 - a[:, 0]; world[:, 0], world[:, 1] = w[:, 1], -w[:, 0]
+                else:                                  # original x = 1 - rotated y, original y = rotated x
+                    img[:, 0], img[:, 1] = 1 - a[:, 1], a[:, 0]; world[:, 0], world[:, 1] = -w[:, 1], w[:, 0]
+                out.append((img, world))
+        return out
+
+    def __call__(self, bgr, t):
+        ms = max(int(t * 1000), self.last_ms + 1); self.last_ms = ms
+        r = self.det.detect_for_video(self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), ms)
+        best = self._pick([(np.array([[p.x, p.y, p.visibility] for p in lm]), np.array([[p.x, p.y, p.z] for p in wl]))
+                           for lm, wl in zip(r.pose_landmarks, r.pose_world_landmarks)], t)
+        self.rotated = False
+        if best is None and t - self.last_t < self.s.rotate_s:   # lost someone we saw recently: maybe lying down
+            best = self._pick(self._rotated(bgr), t); self.rotated = best is not None
         if best is not None:
             self.last_xy, self.last_t = best[0][[23, 24], :2].mean(0), t
         return best
@@ -134,11 +161,13 @@ class FallDetector:
         votes = Counter(l for _, l in self.labels if l != "?")
         if votes: self.posture = votes.most_common(1)[0][0]
         # LSTM, 10 times per second, on the cleaned skeleton (exactly the windows of detect.py)
-        if person is not None: self.last13 = person[0][detect.JOINTS, :2]
+        # the LSTM only gets the normal (upright image) skeleton, like in its training; turned ones only serve the posture
+        seen = person is not None and not self.tracker.rotated
+        if seen: self.last13 = person[0][detect.JOINTS, :2]
         if t >= self.tick:
             while self.tick <= t: self.tick += detect.STEP
             q = self.last13.astype(float).copy(); q[:, 0] *= self.aspect
-            self.P.append(q); self.OK.append(person is not None); self.TT.append(t)
+            self.P.append(q); self.OK.append(seen); self.TT.append(t)
             w = detect.window_at(np.array(self.P), np.array(self.OK), np.array(self.TT), len(self.P) - 1)
             self.scores.append(self.model.scores(w[None])[0]); self.score = float(np.median(self.scores))
         # decision
@@ -157,7 +186,7 @@ class FallDetector:
                 self.state, self.t_state = "NORMAL", t
         elif self.state == "ALARM" and up >= self.s.recover_s:
             self.state, self.t_state = "NORMAL", t
-        return dict(t=t, posture=self.posture, raw=raw, score=self.score, state=self.state, alarm=alarm, person=person, f=f)
+        return dict(t=t, posture=self.posture, raw=raw, score=self.score, state=self.state, alarm=alarm, person=person, f=f, rotated=self.tracker.rotated)
 
 
 def draw(img, r, n_alarms):
@@ -168,13 +197,20 @@ def draw(img, r, n_alarms):
             if p[a, 2] > 0.3 and p[b, 2] > 0.3:
                 cv2.line(img, (int(p[a, 0] * w), int(p[a, 1] * h)), (int(p[b, 0] * w), int(p[b, 1] * h)), (255, 255, 255), 2)
     alarm = r["state"] == "ALARM"
-    cv2.rectangle(img, (0, 0), (w, 58), (0, 0, 0), -1)
-    cv2.putText(img, r["posture"], (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.9, COLORS.get(r["posture"], (255, 255, 255)), 2)
-    st_col = (40, 40, 230) if alarm else (0, 165, 255) if r["state"] == "CHECK" else (180, 180, 180)
-    cv2.putText(img, r["state"], (w - 150, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, st_col, 2)
+    cv2.rectangle(img, (0, 0), (w, 62), (20, 20, 20), -1)
+    label = r["posture"] + (" (turned)" if r.get("rotated") else "")
+    cv2.putText(img, label, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.85, COLORS.get(r["posture"], (255, 255, 255)), 2, cv2.LINE_AA)
+    st_col = (40, 40, 230) if alarm else (0, 165, 255) if r["state"] == "CHECK" else (120, 200, 120)
+    (tw, _), _ = cv2.getTextSize(r["state"], cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
+    cv2.rectangle(img, (w - tw - 22, 6), (w - 6, 38), st_col, -1)
+    cv2.putText(img, r["state"], (w - tw - 14, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2, cv2.LINE_AA)
+    x0, x1, y0 = 10, 200, 44                                  # fall score bar (LSTM), white tick = trigger
+    cv2.rectangle(img, (x0, y0), (x1, y0 + 10), (70, 70, 70), -1)
+    cv2.rectangle(img, (x0, y0), (x0 + int((x1 - x0) * min(max(r["score"], 0), 1)), y0 + 10), st_col, -1)
+    xt = x0 + int((x1 - x0) * Settings.trigger); cv2.line(img, (xt, y0 - 3), (xt, y0 + 13), (255, 255, 255), 1)
     f = r["f"]
-    info = f"score {r['score']:.2f}  alarms {n_alarms}" + (f"  torso {f['torso']:.0f}  knee {f['knee']:.0f}  hip {f['hip_h']:.2f} m" if f else "")
-    cv2.putText(img, info, (10, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (220, 220, 220), 1)
+    info = f"score {r['score']:.2f}   alarms {n_alarms}" + (f"   torso {f['torso']:.0f}  knee {f['knee']:.0f}  hip {f['hip_h']:.2f} m" if f else "")
+    cv2.putText(img, info, (x1 + 10, 53), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (220, 220, 220), 1, cv2.LINE_AA)
     if alarm:
         cv2.rectangle(img, (0, 0), (w - 1, h - 1), (40, 40, 230), 10)
         cv2.putText(img, "FALL!", (w // 2 - 110, h // 2), cv2.FONT_HERSHEY_SIMPLEX, 2.5, (40, 40, 230), 6)
@@ -195,8 +231,12 @@ def main():
     fps = cap.get(cv2.CAP_PROP_FPS) or 30
     fd, writer, i, start = FallDetector(), None, 0, time.perf_counter()
     log = csv.writer(open(a.log, "w", newline="")) if a.log else None
-    if log: log.writerow(["t", "posture", "raw", "score", "state", "torso", "knee", "hip_h", "hip_y"])
+    if log: log.writerow(["frame", "t", "posture", "raw", "score", "state", "rotated", "torso", "knee", "hip_h", "hip_y"])
     print("q = quit, r = reset")
+    WIN = "fall detector: LSTM + posture (q quit, r reset)"
+    if not a.no_show:
+        cv2.namedWindow(WIN, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)   # resizable: the image scales with the window
+        cv2.resizeWindow(WIN, 960, 720)
     while True:
         ok, img = cap.read()
         if not ok: break
@@ -207,13 +247,13 @@ def main():
         if r["alarm"]: print(f"FALL DETECTED at {t:.1f} s (score {r['score']:.2f}, posture {r['posture']})")
         if log:
             f = r["f"] or {}
-            log.writerow([f"{t:.2f}", r["posture"], r["raw"], f"{r['score']:.3f}", r["state"]] + [f"{f[k]:.2f}" if k in f else "" for k in ("torso", "knee", "hip_h", "hip_y")])
+            log.writerow([i - 1, f"{t:.2f}", r["posture"], r["raw"], f"{r['score']:.3f}", r["state"], int(r["rotated"])] + [f"{f[k]:.2f}" if k in f else "" for k in ("torso", "knee", "hip_h", "hip_y")])
         frame = draw(img, r, len(fd.alarms))
         if a.save:
             writer = writer or cv2.VideoWriter(a.save, cv2.VideoWriter_fourcc(*"mp4v"), fps if a.video else 15, (frame.shape[1], frame.shape[0]))
             writer.write(frame)
         if not a.no_show:
-            cv2.imshow("fall detector: LSTM + posture (q quit, r reset)", frame)
+            cv2.imshow(WIN, frame)
             k = cv2.waitKey(1) & 0xFF
             if k == ord("q"): break
             if k == ord("r"): fd.reset()
