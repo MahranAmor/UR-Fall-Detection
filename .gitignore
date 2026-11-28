@@ -5,3 +5,6 @@ models/*.tflite
 __pycache__/
 .ipynb_checkpoints/
 results/demo/
+results/videos/
+*.pt
+!models/fall_lstm.pt
