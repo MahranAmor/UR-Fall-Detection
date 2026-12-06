@@ -1,4 +1,4 @@
-"""Fall detector: the skeleton LSTM of notebooks 12, 13b and 14.
+"""Fall detector: the skeleton LSTM of notebooks 15, 17 and 18.
 
     python scripts/detect.py my_video.mp4         one video: says FALL or NO FALL, saves a video with the result and a plot in results/demo/
     python scripts/detect.py data/raw/home        every video of a folder, and a summary table (results/demo/summary.csv)
@@ -10,7 +10,7 @@ How it works (the same steps as in the notebooks):
   2. we keep 10 images per second, and the last 1.5 s (15 images) of skeleton make a "window";
   3. 3 LSTMs give a fall score for each window, we take their mean;
   4. the score is smoothed (median of the last 3) and an ALARM starts when it goes above the threshold.
-The model and the threshold come from notebook 14 (models/fall_lstm.pt).
+The model and the threshold come from notebook 18 (models/fall_lstm.pt).
 """
 import os
 os.environ.setdefault("GLOG_minloglevel", "2"); os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")   # fewer MediaPipe messages
@@ -54,13 +54,13 @@ def shrink(image):
     return image if s >= 1 else cv2.resize(image, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
 
 
-# ---------- 2. windows (exactly as in notebook 13b) ----------
+# ---------- 2. windows (exactly as in notebook 17) ----------
 def grid_of(n, fps):
-    """10 images per second: the nearest image of t = 0, 0.1, 0.2 ... seconds (notebook 13a)."""
+    """10 images per second: the nearest image of t = 0, 0.1, 0.2 ... seconds (notebook 16)."""
     return np.unique(np.round(np.arange(0, (n - 1) / fps + 1e-6, STEP) * fps).astype(int))
 
 def aspect_of(width, height):
-    """x is multiplied by this to be in image heights, like y (notebooks 13a and 13b)."""
+    """x is multiplied by this to be in image heights, like y (notebooks 16 and 17)."""
     return round(width * 480 / height) / 480
 
 def window_at(P, ok, t, k):
@@ -84,15 +84,15 @@ def windows_of(P, index, fps, aspect):
 
 
 # ---------- 3. the model ----------
-class LSTM(nn.Module):                                                                    # notebook 12
+class LSTM(nn.Module):                                                                    # notebook 15
     def __init__(self, n=2):
         super().__init__(); self.lstm = nn.LSTM(13 * 4 + 1, 64, batch_first=True); self.out = nn.Sequential(nn.Dropout(0.3), nn.Linear(64, n))
     def forward(self, w): return self.out(self.lstm(torch.cat([w[..., :4].flatten(2), w[:, :, 0, 4:5]], 2))[0][:, -1])
 
 class FallModel:
-    """The 3 LSTMs and the threshold saved by notebook 14."""
+    """The 3 LSTMs and the threshold saved by notebook 18."""
     def __init__(self, path=FALL_MODEL, device="cpu"):
-        if not Path(path).exists(): raise SystemExit(f"{path} not found: run notebook 14 first.")
+        if not Path(path).exists(): raise SystemExit(f"{path} not found: run notebook 18 first.")
         saved = torch.load(path, map_location=device, weights_only=True)
         self.nets = []
         for state in saved["nets"]:

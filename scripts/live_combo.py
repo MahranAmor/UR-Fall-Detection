@@ -9,7 +9,7 @@ confuse "far from the camera" with "low". Here
   1. MediaPipe looks for 2 people and we keep the real one (visible body, no jump across the image);
   2. the posture comes from MediaPipe's 3D skeleton in metres (torso angle, knee angle, hip height above
      the feet), so it does not change with the distance to the camera;
-  3. the LSTM of notebook 14 (models/fall_lstm.pt) gives a fall score every 0.1 s on the cleaned skeleton;
+  3. the LSTM of notebook 18 (models/fall_lstm.pt) gives a fall score every 0.1 s on the cleaned skeleton;
   4. a high score only starts a CHECK; the ALARM needs the person to be down (lying, sitting on the floor;
      on all fours only if the LSTM was very sure) for 1 s
      within 4 s, or to vanish low in the image (fell out of view). Standing up again cancels it.
@@ -35,7 +35,7 @@ BONES = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (11, 23), (12, 24), (
 
 class Settings:
     trigger = 0.85          # LSTM score that starts a check (the LSTM's own threshold 0.989 misses falls at the image edge)
-    sure = 0.989            # above this (the threshold of notebook 14), being on all fours also confirms
+    sure = 0.989            # above this (the threshold of notebook 18), being on all fours also confirms
     check_s = 4.0           # how long after the trigger we wait for the person to be down
     down_s = 1.0            # down this long during a check -> ALARM (short dataset clips may end before this)
     lost_s = 0.8            # vanished this long during a check, last seen low in the image -> ALARM

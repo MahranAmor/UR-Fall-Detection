@@ -15,11 +15,11 @@ Then we test the best methods on **new cameras, rooms and people** (3 more datas
 ## Project map
 
 ```
-notebooks/   01 to 14 (plus 03b, 10b, 10c): one notebook per step, each with an "Interpretation" under every result
+notebooks/   01 to 18: one notebook per step, in story order, each with an "Interpretation" under every result
 scripts/     download_urfd.py: downloads the URFD dataset
              detect.py: the demo (fall / no fall for a video, a folder or a live camera)
-models/      fall_lstm.pt: the final model (notebook 14); pose_landmarker_full.task: MediaPipe (to download)
-results/     cross_dataset_mahran.csv: the scores of the cross-dataset test (notebook 13b)
+models/      fall_lstm.pt: the final model (notebook 18); pose_landmarker_full.task: MediaPipe (to download)
+results/     cross_dataset_mahran.csv: the scores of the cross-dataset test (notebook 17)
              demo/: what the demo produces (videos, plots; not in git)
 data/        the datasets and intermediate files (not in git, see "Data" below)
 ```
@@ -32,23 +32,23 @@ data/        the datasets and intermediate files (not in git, see "Data" below)
 | 02 | `02_baseline_depth` | baseline with the depth features of URFD | 67 of 70 videos right; the score to beat |
 | | **Part A: traditional** | | |
 | 03 | `03_find_person` | finds the person (median background) and crops them | person found in 94% of the images, 100% of the fall images; Step 8 (TP03): **DeepLabV3** gives a good box in 84% of CAUCAFall images vs 49%, Otsu is worse than the fixed threshold |
-| 03b | `03b_yolo_person_detection` | course lab TP05: YOLOv8n (COCO, and our TP05 model fine-tuned on VOC) to find the person, against the median background of notebook 03 | YOLO finds 89% of upright people but only **54% of lying ones** (37% fine-tuned on VOC); when the two disagree, YOLO is right; use a low threshold (0.10) for presence |
-| 04 | `04_hog` | HOG + KNN / SVM / RF | video accuracy 0.857 (HOG + KNN); Step 10 (TP02): Canny and Sobel edges stay below HOG |
-| 05 | `05_lbp` | LBP texture + KNN / SVM / RF | 0.757 to 0.786 on videos |
-| 06 | `06_colour_histograms` | colour histograms + KNN / SVM / RF | best image scores of part A, but it may use the room |
-| 07 | `07_sift` | SIFT + bag of visual words | dense SIFT 0.866 on images, weakest on videos; Step 12 (TP03): ORB is faster but much worse |
-| 08 | `08_traditional_benchmark` | compares all of part A, with a strict split (new people and rooms) | **a corner of the room alone gets 70 of 70**: the dataset has a shortcut |
+| 04 | `04_yolo_person_detection` | course lab TP05: YOLOv8n (COCO, and our TP05 model fine-tuned on VOC) to find the person, against the median background of notebook 03 | YOLO finds 89% of upright people but only **54% of lying ones** (37% fine-tuned on VOC); when the two disagree, YOLO is right; use a low threshold (0.10) for presence |
+| 05 | `05_hog` | HOG + KNN / SVM / RF | video accuracy 0.857 (HOG + KNN); Step 10 (TP02): Canny and Sobel edges stay below HOG |
+| 06 | `06_lbp` | LBP texture + KNN / SVM / RF | 0.757 to 0.786 on videos |
+| 07 | `07_colour_histograms` | colour histograms + KNN / SVM / RF | best image scores of part A, but it may use the room |
+| 08 | `08_sift` | SIFT + bag of visual words | dense SIFT 0.866 on images, weakest on videos; Step 12 (TP03): ORB is faster but much worse |
+| 09 | `09_traditional_benchmark` | compares all of part A, with a strict split (new people and rooms) | **a corner of the room alone gets 70 of 70**: the dataset has a shortcut |
 | | **Part B: deep learning** | | |
-| 09 | `09_skeletons` | MediaPipe skeletons (13 joints) | found in 82% of the images, less when lying |
-| 10 | `10_state_machine` | rules over time: fast drop, lying, stays down | 30 of 30 falls, 6 false alarms, no training |
-| 10b | `10b_causal_rule` | the rules of notebook 10 as a **real-time alarm** (past frames only, alarm within 3 s) | 19/30 falls in time, 7 false alarms (fair test); Step 6 (TP03): DeepLabV3 box when MediaPipe loses the person gives 21/30 |
-| 10c | `10c_pose_windows_classifiers` | same real-time test, a classifier learns the rule from 1 s pose windows | **random forest + YOLO pose: 26/30 falls in time, 1 false alarm, 67/70 videos** (leave-one-subject-out) |
-| 11 | `11_cnn` | small CNN, MobileNetV2, ResNet18, ResNet50 | better postures than part A, but they overfit and partly use something other than the person; Step 12 (TP04): a frozen ResNet18 still overfits and is worse |
-| 12 | `12_skeletons_over_time` | LSTM and graph network (GNN) on 1.5 s of skeleton | **LSTM 63 of 70 videos**, best on the strict split |
+| 10 | `10_cnn` | small CNN, MobileNetV2, ResNet18, ResNet50 | better postures than part A, but they overfit and partly use something other than the person; Step 12 (TP04): a frozen ResNet18 still overfits and is worse |
+| 11 | `11_skeletons` | MediaPipe skeletons (13 joints) | found in 82% of the images, less when lying |
+| 12 | `12_state_machine` | rules over time: fast drop, lying, stays down | 30 of 30 falls, 6 false alarms, no training |
+| 13 | `13_causal_rule` | the rules of notebook 12 as a **real-time alarm** (past frames only, alarm within 3 s) | 19/30 falls in time, 7 false alarms (fair test); Step 6 (TP03): DeepLabV3 box when MediaPipe loses the person gives 21/30 |
+| 14 | `14_pose_windows_classifiers` | same real-time test, a classifier learns the rule from 1 s pose windows | **random forest + YOLO pose: 26/30 falls in time, 1 false alarm, 67/70 videos** (leave-one-subject-out) |
+| 15 | `15_skeletons_over_time` | LSTM and graph network (GNN) on 1.5 s of skeleton | **LSTM 63 of 70 videos**, best on the strict split |
 | | **New cameras, rooms, people** | | |
-| 13a | `13a_new_datasets` | prepares URFD ceiling camera, GMDCSA-24 and CAUCAFall | 360 videos; the datasets mark the start of a fall differently, so we align it |
-| 13b | `13b_cross_dataset` | trains on one or two datasets, tests on another one | **LSTM best on unseen datasets** (table below) |
-| 14 | `14_final_model` | trains the final LSTM on all 330 videos and checks the demo | 0.92 with new people; saved in `models/fall_lstm.pt` |
+| 16 | `16_new_datasets` | prepares URFD ceiling camera, GMDCSA-24 and CAUCAFall | 360 videos; the datasets mark the start of a fall differently, so we align it |
+| 17 | `17_cross_dataset` | trains on one or two datasets, tests on another one | **LSTM best on unseen datasets** (table below) |
+| 18 | `18_final_model` | trains the final LSTM on all 330 videos and checks the demo | 0.92 with new people; saved in `models/fall_lstm.pt` |
 
 ## Main result: does it still work in a room it has never seen?
 
@@ -70,7 +70,7 @@ What it shows:
 
 ## The demo
 
-The final model (notebook 14) is the mean of **3 skeleton LSTMs** trained on URFD, GMDCSA-24 and CAUCAFall. It is one file of 0.37 MB plus MediaPipe.
+The final model (notebook 18) is the mean of **3 skeleton LSTMs** trained on URFD, GMDCSA-24 and CAUCAFall. It is one file of 0.37 MB plus MediaPipe.
 With people not used in training it gets **0.92** of the videos right: 143 of 159 falls caught in time, and 13 of 171 daily activities with a false alarm.
 
 ```bash
@@ -106,7 +106,7 @@ curl -L -o models/pose_landmarker_full.task https://storage.googleapis.com/media
 
 `data/` is not in git: each of us downloads it locally.
 
-**URFD** (notebooks 01 to 12):
+**URFD** (notebooks 01 to 15):
 
 ```bash
 python scripts/download_urfd.py            # everything (~4.4 GB)
@@ -124,7 +124,7 @@ This fetches the [UR Fall Detection Dataset](http://fenix.ur.edu.pl/~mkepski/ds/
 
 70 sequences: `fall-01` to `fall-30` and `adl-01` to `adl-40` (daily activities, some include lying down on purpose). The script is safe to re-run: finished sequences are skipped.
 
-**New test datasets** (notebooks 13a, 13b, 14), placed by hand:
+**New test datasets** (notebooks 16, 17, 18), placed by hand:
 
 | Folder | Dataset | Licence |
 |---|---|---|
@@ -132,7 +132,7 @@ This fetches the [UR Fall Detection Dataset](http://fenix.ur.edu.pl/~mkepski/ds/
 | `data/raw/gmdcsa24/` | [GMDCSA-24](https://doi.org/10.5281/zenodo.12921216): 160 videos, 4 people | MIT |
 | `data/raw/caucafall/` | [CAUCAFall](https://doi.org/10.17632/7w7fccy7ky): 100 videos, 10 people | CC BY 4.0 |
 
-**Order to run:** 01 → 14. Later notebooks use files saved by earlier ones in `data/processed/`. Notebook 13b loads its saved scores if they exist (the full training takes about 1 hour on a laptop GPU).
+**Order to run:** 01 → 18 (notebook 03, Step 5, also reads the skeletons of notebook 11). Later notebooks use files saved by earlier ones in `data/processed/`. Notebook 17 loads its saved scores if they exist (the full training takes about 1 hour on a laptop GPU).
 
 ## Dataset citation
 
@@ -169,7 +169,7 @@ Notes: URFD fall clips end about 0.7 s (median) after the person lands, so a lon
 cannot be observed; with 1 s confirmation recall drops to 12/30. Most remaining false alarms are ADLs where
 the actor lies down on purpose in about 1 s, which geometry alone cannot separate from a fall.
 
-Notebook 10b, Step 6 (course lab TP03): when MediaPipe loses the person, the rule gets a **DeepLabV3** person box instead.
+Notebook 13, Step 6 (course lab TP03): when MediaPipe loses the person, the rule gets a **DeepLabV3** person box instead.
 Fair test (thresholds chosen on 4 groups): 21/30 falls instead of 19, 8 false alarms instead of 7, a small gain.
 
 ## Live demo (webcam)
@@ -192,7 +192,7 @@ and run `--video f3.mp4`; it should print one alarm.
 
 ## Live demo with the final LSTM (recommended)
 
-`scripts/detect.py` and `models/fall_lstm.pt` come from Mahran's branch (notebook 14, 3 LSTMs, threshold 0.989), unchanged.
+`scripts/detect.py` and `models/fall_lstm.pt` come from Mahran's branch (notebook 18, 3 LSTMs, threshold 0.989), unchanged.
 `scripts/live_combo.py` wraps that model for live use: MediaPipe keeps the real person (2 candidates, no jump onto objects),
 the LSTM score (> 0.85) starts a check, and the alarm needs the person down (lying / sitting on the floor, from the 3D skeleton)
 for 1 s within 4 s, or vanishing low in the image. Standing up for 1.5 s ends it.

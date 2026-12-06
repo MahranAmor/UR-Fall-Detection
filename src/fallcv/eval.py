@@ -57,7 +57,7 @@ def evaluate(results, onsets, lab, window_s=3.0):
 
 
 def video_level(results):
-    """Offline score of notebooks 02-10: a video is 'fall' if it raised any alarm at all."""
+    """Offline score of notebooks 02-12: a video is 'fall' if it raised any alarm at all."""
     det = {s: len(a) > 0 for s, (_, a) in results.items()}
     falls = [s for s in det if s.startswith("fall")]
     adls = [s for s in det if s.startswith("adl")]
