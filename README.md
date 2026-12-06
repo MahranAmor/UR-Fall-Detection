@@ -31,16 +31,16 @@ data/        the datasets and intermediate files (not in git, see "Data" below)
 | 01 | `01_dataset_exploration` | looks at the URFD dataset | 70 videos: 30 falls, 40 daily activities (ADL) |
 | 02 | `02_baseline_depth` | baseline with the depth features of URFD | 67 of 70 videos right; the score to beat |
 | | **Part A: traditional** | | |
-| 03 | `03_find_person` | finds the person (median background) and crops them | person found in 94% of the images, 100% of the fall images |
-| 04 | `04_hog` | HOG + KNN / SVM / RF | video accuracy 0.857 (HOG + KNN) |
+| 03 | `03_find_person` | finds the person (median background) and crops them | person found in 94% of the images, 100% of the fall images; Step 8 (TP03): **DeepLabV3** gives a good box in 84% of CAUCAFall images vs 49%, Otsu is worse than the fixed threshold |
+| 04 | `04_hog` | HOG + KNN / SVM / RF | video accuracy 0.857 (HOG + KNN); Step 10 (TP02): Canny and Sobel edges stay below HOG |
 | 05 | `05_lbp` | LBP texture + KNN / SVM / RF | 0.757 to 0.786 on videos |
 | 06 | `06_colour_histograms` | colour histograms + KNN / SVM / RF | best image scores of part A, but it may use the room |
-| 07 | `07_sift` | SIFT + bag of visual words | dense SIFT 0.866 on images, weakest on videos |
+| 07 | `07_sift` | SIFT + bag of visual words | dense SIFT 0.866 on images, weakest on videos; Step 12 (TP03): ORB is faster but much worse |
 | 08 | `08_traditional_benchmark` | compares all of part A, with a strict split (new people and rooms) | **a corner of the room alone gets 70 of 70**: the dataset has a shortcut |
 | | **Part B: deep learning** | | |
 | 09 | `09_skeletons` | MediaPipe skeletons (13 joints) | found in 82% of the images, less when lying |
 | 10 | `10_state_machine` | rules over time: fast drop, lying, stays down | 30 of 30 falls, 6 false alarms, no training |
-| 11 | `11_cnn` | small CNN, MobileNetV2, ResNet18, ResNet50 | better postures than part A, but they overfit and partly use something other than the person |
+| 11 | `11_cnn` | small CNN, MobileNetV2, ResNet18, ResNet50 | better postures than part A, but they overfit and partly use something other than the person; Step 12 (TP04): a frozen ResNet18 still overfits and is worse |
 | 12 | `12_skeletons_over_time` | LSTM and graph network (GNN) on 1.5 s of skeleton | **LSTM 63 of 70 videos**, best on the strict split |
 | | **New cameras, rooms, people** | | |
 | 13a | `13a_new_datasets` | prepares URFD ceiling camera, GMDCSA-24 and CAUCAFall | 360 videos; the datasets mark the start of a fall differently, so we align it |
@@ -165,6 +165,9 @@ so these numbers are optimistic (no held-out split yet).
 Notes: URFD fall clips end about 0.7 s (median) after the person lands, so a long "lying" confirmation
 cannot be observed; with 1 s confirmation recall drops to 12/30. Most remaining false alarms are ADLs where
 the actor lies down on purpose in about 1 s, which geometry alone cannot separate from a fall.
+
+Notebook 15, Step 6 (course lab TP03): when MediaPipe loses the person, the rule gets a **DeepLabV3** person box instead.
+Fair test (thresholds chosen on 4 groups): 21/30 falls instead of 19, 8 false alarms instead of 7, a small gain.
 
 ## Live demo (webcam)
 
