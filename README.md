@@ -12,6 +12,21 @@ Then we test the best methods on **new cameras, rooms and people** (3 more datas
 
 ---
 
+## Datasets (not in the repo, download links)
+
+The datasets are too big for git. The demo does **not** need them; the notebooks do.
+
+| Dataset | Used in | Download | Licence |
+|---|---|---|---|
+| UR Fall Detection (URFD), camera 0 | notebooks 01 to 18 | [fenix.ur.edu.pl/~mkepski/ds/uf.html](http://fenix.ur.edu.pl/~mkepski/ds/uf.html) or `python scripts/download_urfd.py` | CC BY-NC-SA 4.0 |
+| URFD camera 1 (ceiling) | notebooks 16 to 18 | same page as URFD (`cam1` files) | CC BY-NC-SA 4.0 |
+| GMDCSA-24 | notebooks 16 to 18 | [doi.org/10.5281/zenodo.12921216](https://doi.org/10.5281/zenodo.12921216) | MIT |
+| CAUCAFall | notebooks 16 to 18 | [doi.org/10.17632/7w7fccy7ky](https://doi.org/10.17632/7w7fccy7ky) | CC BY 4.0 |
+
+Where to put each one: see "Data" below.
+
+---
+
 ## Project map
 
 ```
@@ -83,8 +98,8 @@ It prints **FALL detected at … s** or **NO FALL**. In `results/demo/` it saves
 
 How it works: MediaPipe finds 13 joints in every image → we keep 10 images per second → the last 1.5 s of skeleton go into the LSTMs → fall score → alarm when the smoothed score goes above the threshold (0.989).
 
-**One-click launchers (Windows):** the `DEMO/` folder has ready .bat files (they use the project's `.venv`):
-`1` live camera with the final model, `2` live camera + posture check (`scripts/live_combo.py`), `3` recorded URFD fall-03, `4` recorded URFD adl-01 (no fall), `5` open the notebooks in VS Code.
+**One-click launchers (Windows, no dataset needed):** in the `DEMO/` folder, run `0 - Setup (run once)` first (creates `.venv`, installs the packages, downloads the MediaPipe model; needs Python 3.10 to 3.12), then:
+`1` live camera with the final model, `2` live camera + posture check (`scripts/live_combo.py`), `3` recorded URFD fall-03, `4` recorded URFD adl-01 (no fall) (both clips are in `DEMO/videos/`), `5` open the notebooks in VS Code.
 
 To record your own test videos: phone fixed, landscape, whole body visible, side view or high corner; **fall only onto a mattress**.
 
