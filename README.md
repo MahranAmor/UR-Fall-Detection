@@ -83,6 +83,9 @@ It prints **FALL detected at … s** or **NO FALL**. In `results/demo/` it saves
 
 How it works: MediaPipe finds 13 joints in every image → we keep 10 images per second → the last 1.5 s of skeleton go into the LSTMs → fall score → alarm when the smoothed score goes above the threshold (0.989).
 
+**One-click launchers (Windows):** the `DEMO/` folder has ready .bat files (they use the project's `.venv`):
+`1` live camera with the final model, `2` live camera + posture check (`scripts/live_combo.py`), `3` recorded URFD fall-03, `4` recorded URFD adl-01 (no fall), `5` open the notebooks in VS Code.
+
 To record your own test videos: phone fixed, landscape, whole body visible, side view or high corner; **fall only onto a mattress**.
 
 ---
@@ -142,7 +145,7 @@ GMDCSA-24 and CAUCAFall: see the links in the table above.
 
 ---
 
-# Adam's part (branch adam)
+# Extra tools: rule baseline and live demos
 
 ## B0: rule-based baseline (pose + state machine)
 
