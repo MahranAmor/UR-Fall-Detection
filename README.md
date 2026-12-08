@@ -1,5 +1,10 @@
 # Fall detection from video
 
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white) ![MediaPipe](https://img.shields.io/badge/MediaPipe-0097A7?logo=google&logoColor=white) ![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?logo=opencv&logoColor=white) ![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white)
+
+<p align="center"><img src="docs/demo_fall.gif" width="480" alt="Demo: the skeleton LSTM detects a fall"></p>
+<p align="center"><sub>The final model (skeleton LSTM) on a GMDCSA-24 video it was never trained on: body keypoints, fall score over time, alarm at 1.4 s. Video: GMDCSA-24, MIT licence.</sub></p>
+
 **Goal:** take a video of a person and answer **fall** or **no fall**, and raise the alarm quickly when someone falls.
 
 We compare two families of methods, as asked in the course:
